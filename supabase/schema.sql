@@ -41,7 +41,11 @@ create table if not exists public.orders (
   status       text not null default 'pending' check (status in ('pending','paid','cancelled')),
   created_at   timestamptz not null default now(),
   expires_at   timestamptz,
-  paid_at      timestamptz
+  paid_at      timestamptz,
+  gateway_provider text,
+  gateway_charge_id text,
+  gateway_qr_code text,
+  gateway_status text
 );
 alter table public.campaigns add column if not exists type text not null default 'normal';
 alter table public.campaigns add column if not exists starts_at timestamptz;
@@ -50,6 +54,10 @@ alter table public.campaigns add column if not exists prizes jsonb not null defa
 alter table public.campaigns add column if not exists low_release text not null default 'normal';
 alter table public.winners add column if not exists place integer;
 alter table public.winners add column if not exists prize text default '';
+alter table public.orders add column if not exists gateway_provider text;
+alter table public.orders add column if not exists gateway_charge_id text;
+alter table public.orders add column if not exists gateway_qr_code text;
+alter table public.orders add column if not exists gateway_status text;
 
 create index if not exists orders_campaign_idx on public.orders(campaign_id, status);
 create index if not exists orders_phone_idx on public.orders(phone, access_code);
