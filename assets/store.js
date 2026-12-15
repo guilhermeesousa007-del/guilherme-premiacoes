@@ -98,6 +98,7 @@
           min_quotas: 10,
           draw_date: new Date(now + 2 * 3600e3).toISOString(),
           type: "menor_cota",
+          low_release: "normal",
           starts_at: new Date(now - 5 * 60e3).toISOString(),
           ends_at: new Date(now + 2 * 3600e3).toISOString(),
           status: "active",
@@ -156,14 +157,44 @@
       .forEach((o) => o.numbers.forEach((n) => taken.add(n)));
     return taken;
   }
-  function drawRandomNumbers(total, qty, taken) {
+  /* Liberação gradual dos números menores (Menor Cota):
+     no começo da janela só saem números mais altos; o piso vai
+     descendo com o tempo e os números bem baixinhos (tipo 0017)
+     só são liberados perto do encerramento. */
+  function lowNumberFloor(campaign, nowMs) {
+    if (!campaign || campaign.type !== "menor_cota") return 0;
+    const mode = campaign.low_release || "normal";
+    if (mode === "off" || !campaign.starts_at || !campaign.ends_at) return 0;
+    const start = new Date(campaign.starts_at).getTime();
+    const end = new Date(campaign.ends_at).getTime();
+    if (end <= start) return 0;
+    const progress = Math.min(1, Math.max(0, ((nowMs || Date.now()) - start) / (end - start)));
+    const presets = {
+      suave: { start: 0.10, curve: 1.5 },
+      normal: { start: 0.25, curve: 2 },
+      forte: { start: 0.50, curve: 2.5 }
+    };
+    const preset = presets[mode] || presets.normal;
+    return Math.floor(campaign.total_quotas * preset.start * Math.pow(1 - progress, preset.curve));
+  }
+
+  function drawRandomNumbers(total, qty, taken, floor) {
     if (qty > total - taken.size) throw new Error("Não há cotas suficientes disponíveis nesta campanha.");
+    let min = Math.max(0, Math.min(floor || 0, total - 1));
+    // Se não houver números livres suficientes acima do piso, relaxa o piso.
+    const freeAbove = (limit) => {
+      let takenAbove = 0;
+      taken.forEach((n) => { if (n >= limit) takenAbove++; });
+      return (total - limit) - takenAbove;
+    };
+    while (min > 0 && freeAbove(min) < qty) min = Math.floor(min / 2);
     const chosen = new Set();
+    const span = total - min;
     const buf = new Uint32Array(Math.max(qty * 2, 32));
     while (chosen.size < qty) {
       crypto.getRandomValues(buf);
       for (const n of buf) {
-        const candidate = n % total;
+        const candidate = min + (n % span);
         if (!taken.has(candidate) && !chosen.has(candidate)) {
           chosen.add(candidate);
           if (chosen.size === qty) break;
@@ -180,6 +211,7 @@
     onlyDigits,
 
     /* Lista de prêmios por colocação (1º, 2º, 3º...) */
+    lowNumberFloor(campaign) { return lowNumberFloor(campaign); },
     campaignPrizes(c) {
       if (c && Array.isArray(c.prizes) && c.prizes.filter(Boolean).length) return c.prizes.filter(Boolean);
       return c && c.prize ? [c.prize] : [];
@@ -297,7 +329,7 @@
       if (state === "scheduled") throw new Error("As vendas ainda não abriram. Aguarde o horário de início!");
       if (state === "closed") throw new Error("O horário de vendas já encerrou.");
       if (qty < fresh.min_quotas) throw new Error(`A compra mínima é de ${fresh.min_quotas} cotas.`);
-      const numbers = drawRandomNumbers(fresh.total_quotas, qty, takenNumbers(db, fresh.id));
+      const numbers = drawRandomNumbers(fresh.total_quotas, qty, takenNumbers(db, fresh.id), lowNumberFloor(fresh));
       const order = {
         id: uid(),
         code: "GP" + Date.now().toString(36).toUpperCase(),
@@ -412,6 +444,9 @@
         min_quotas: Math.round(Number(campaign.min_quotas || 1)),
         draw_date: campaign.type === "menor_cota" ? (campaign.ends_at || campaign.draw_date || null) : (campaign.draw_date || null),
         type: campaign.type === "menor_cota" ? "menor_cota" : "normal",
+        low_release: campaign.type === "menor_cota"
+          ? (["off","suave","normal","forte"].includes(campaign.low_release) ? campaign.low_release : "normal")
+          : "off",
         starts_at: campaign.type === "menor_cota" ? (campaign.starts_at || null) : null,
         ends_at: campaign.type === "menor_cota" ? (campaign.ends_at || null) : null,
         status: campaign.status
