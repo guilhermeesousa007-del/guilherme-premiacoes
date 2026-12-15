@@ -18,10 +18,10 @@ window.SITE_CONFIG = {
   pixCity: "BALSAS",                  // cidade do recebedor (máx. 15 caracteres)
 
   // Painel administrador (modo demonstração/local)
-  // Senha temporária: Guilherme@2026  -> TROQUE antes de divulgar o site!
+  // Senha definida pelo administrador (guardada só como hash SHA-256).
   // Para trocar: gere o SHA-256 da nova senha em https://emn178.github.io/online-tools/sha256.html
   // e cole o resultado abaixo. No modo Supabase o login é por e-mail+senha real.
-  adminPasswordHash: "152a7b0c5ec1397a09aa64577743333d7868cda3989d80065392722cd648ad5d",
+  adminPasswordHash: "f5e490683d047367fee66457dc7f3487c848c1c1236bee52e8044cb3b505650b",
   adminEmail: "",                     // e-mail do admin no Supabase Auth (modo online)
 
   /* ------------------------------------------------------------
