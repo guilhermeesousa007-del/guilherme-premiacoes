@@ -12,6 +12,7 @@ create table if not exists public.campaigns (
   id           uuid primary key default gen_random_uuid(),
   title        text not null,
   prize        text not null,
+  prizes       jsonb not null default '[]'::jsonb,  -- prêmios por colocação ["1º","2º",...]
   description  text default '',
   image_url    text default '',
   price_cents  integer not null check (price_cents > 0),
@@ -44,6 +45,9 @@ create table if not exists public.orders (
 alter table public.campaigns add column if not exists type text not null default 'normal';
 alter table public.campaigns add column if not exists starts_at timestamptz;
 alter table public.campaigns add column if not exists ends_at timestamptz;
+alter table public.campaigns add column if not exists prizes jsonb not null default '[]'::jsonb;
+alter table public.winners add column if not exists place integer;
+alter table public.winners add column if not exists prize text default '';
 
 create index if not exists orders_campaign_idx on public.orders(campaign_id, status);
 create index if not exists orders_phone_idx on public.orders(phone, access_code);
@@ -54,6 +58,8 @@ create table if not exists public.winners (
   campaign_title text not null,
   lucky_number   text not null,
   phone_masked   text default '',
+  place          integer,
+  prize          text default '',
   draw_date      timestamptz not null default now(),
   created_at     timestamptz not null default now()
 );
@@ -283,8 +289,9 @@ select 'Pix de R$ 500 toda semana', 'R$ 500,00 no Pix',
        25, 5000, 20, now() + interval '14 days', 'active'
 where (select count(*) from public.campaigns) = 1;
 
-insert into public.campaigns (title, prize, description, price_cents, total_quotas, min_quotas, draw_date, type, starts_at, ends_at, status)
+insert into public.campaigns (title, prize, prizes, description, price_cents, total_quotas, min_quotas, draw_date, type, starts_at, ends_at, status)
 select 'Menor Cota Relâmpago R$ 300', 'R$ 300,00 no Pix',
+       '["R$ 300,00 no Pix","R$ 100,00 no Pix","R$ 50,00 no Pix"]'::jsonb,
        E'🏆 SORTEIO DE MENOR COTA\n\n⏰ Vendas só dentro do horário (ex.: 12h às 14h).\n🥇 Ao encerrar, ganha o dono do MENOR número entre as cotas pagas (ex.: 0017).\n💸 Prêmio pago via Pix após a apuração.',
        50, 10000, 10, now() + interval '2 hours', 'menor_cota',
        now() - interval '5 minutes', now() + interval '2 hours', 'active'
