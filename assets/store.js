@@ -352,6 +352,22 @@
       return order;
     },
 
+    /* Baixa automática: pede a cobrança Pix dinâmica ao servidor */
+    async createPixCharge(order) {
+      if (!online) throw new Error("Baixa automática requer o modo online (Supabase).");
+      const { data, error } = await sb.functions.invoke("create-pix-charge", {
+        body: { order_code: order.code }
+      });
+      if (error) throw new Error(error.message || "Erro ao gerar cobrança Pix.");
+      if (data && data.error) throw new Error(data.error);
+      return data; // { status, qr_code, charge_id }
+    },
+    async orderStatus(phone, accessCode, orderCode) {
+      const orders = await Store.myOrders(phone, accessCode);
+      const found = orders.find((o) => o.code === orderCode);
+      return found ? found.status : null;
+    },
+
     async myOrders(phone, code) {
       phone = normalizePhone(phone);
       code = String(code || "").trim().toUpperCase();
