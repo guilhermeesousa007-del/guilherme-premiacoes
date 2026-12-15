@@ -96,9 +96,29 @@
     </div>`;
   }
 
+  function chartHtml() {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - i);
+      const next = new Date(d); next.setDate(next.getDate() + 1);
+      const total = orders
+        .filter(o => o.status === "paid" && o.paid_at && new Date(o.paid_at) >= d && new Date(o.paid_at) < next)
+        .reduce((sum,o) => sum + o.total_cents, 0);
+      days.push({ label: d.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".",""), day: d.getDate(), total });
+    }
+    const max = Math.max(...days.map(d=>d.total), 1);
+    return `<div class="panel mb"><h3>📈 Arrecadação dos últimos 7 dias</h3>
+      <div class="chart">${days.map(d => `
+        <div class="chart-col">
+          <span class="val">${d.total ? brl(d.total) : ""}</span>
+          <div class="chart-bar" style="height:${Math.max(3, Math.round(d.total/max*100))}%" title="${brl(d.total)}"></div>
+          <small>${d.label}<br>${d.day}</small>
+        </div>`).join("")}</div></div>`;
+  }
+
   function dashboardHtml() {
     const recent = orders.slice(0, 8);
-    return `${statsHtml()}
+    return `${statsHtml()}${chartHtml()}
       <div class="panel">
         <h3 class="mb">🧾 Pedidos recentes</h3>
         ${recent.length ? ordersTable(recent, true) : `<p class="muted">Nenhum pedido ainda. Compartilhe o link da campanha para começar a vender! 🍀</p>`}
@@ -170,6 +190,9 @@
           <div class="progress-meta"><span>${pct}% • ${(c.sold_paid || 0).toLocaleString("pt-BR")} pagas</span><span>${brl(revenue)}</span></div>
           <div class="actions">
             <button class="btn btn-ghost btn-sm" data-edit-campaign="${c.id}">✏️ Editar</button>
+            <button class="btn btn-ghost btn-sm" data-duplicate-campaign="${c.id}">📋 Duplicar</button>
+            <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener"
+               href="https://wa.me/?text=${encodeURIComponent("🍀 " + c.title + " — prêmio " + c.prize + "! Participa aqui: " + location.origin + location.pathname.replace("admin.html","") + "#/campanha/" + c.id)}">💬 Divulgar</a>
             <button class="btn btn-gold btn-sm" data-draw="${c.id}">${c.type === "menor_cota" ? "🥇 Apurar menor cota" : "🎲 Sortear"}</button>
             <button class="btn btn-danger btn-sm" data-delete-campaign="${c.id}">Excluir</button>
           </div>
@@ -348,6 +371,21 @@
       const c = campaigns.find((x) => String(x.id) === b.dataset.editCampaign);
       openModal(campaignFormHtml(c));
       bindCampaignForm(c);
+    }));
+    document.querySelectorAll("[data-duplicate-campaign]").forEach((b) => b.addEventListener("click", async () => {
+      const c = campaigns.find((x) => String(x.id) === b.dataset.duplicateCampaign);
+      if (!c) return;
+      try {
+        const copy = { ...c, id: null, title: c.title + " (cópia)", status: "draft" };
+        if (copy.type === "menor_cota") {
+          const now = Date.now();
+          copy.starts_at = new Date(now + 3600e3).toISOString();
+          copy.ends_at = new Date(now + 3*3600e3).toISOString();
+        }
+        await Store.saveCampaign(copy);
+        toast("Campanha duplicada como rascunho. Edite o horário e ative! 📋");
+        await refresh();
+      } catch (e) { toast(e.message || "Erro ao duplicar.", true); }
     }));
     document.querySelectorAll("[data-delete-campaign]").forEach((b) => b.addEventListener("click", async () => {
       if (!confirm("Excluir esta campanha e seus pedidos? Essa ação não tem volta.")) return;
