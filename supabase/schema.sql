@@ -20,6 +20,7 @@ create table if not exists public.campaigns (
   min_quotas   integer not null default 1 check (min_quotas > 0),
   draw_date    timestamptz,
   type         text not null default 'normal' check (type in ('normal','menor_cota')),
+  low_release  text not null default 'normal',  -- liberação gradual dos menores: off|suave|normal|forte
   starts_at    timestamptz,  -- Menor Cota: abertura das vendas
   ends_at      timestamptz,  -- Menor Cota: encerramento (menor número pago ganha)
   status       text not null default 'draft' check (status in ('draft','active','finished')),
@@ -46,6 +47,7 @@ alter table public.campaigns add column if not exists type text not null default
 alter table public.campaigns add column if not exists starts_at timestamptz;
 alter table public.campaigns add column if not exists ends_at timestamptz;
 alter table public.campaigns add column if not exists prizes jsonb not null default '[]'::jsonb;
+alter table public.campaigns add column if not exists low_release text not null default 'normal';
 alter table public.winners add column if not exists place integer;
 alter table public.winners add column if not exists prize text default '';
 
@@ -156,6 +158,10 @@ declare
   v_access text := '';
   v_chars constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   v_order public.orders;
+  v_floor integer := 0;
+  v_progress double precision;
+  v_start_frac double precision;
+  v_curve double precision;
   i integer;
 begin
   perform public.expire_orders();
@@ -179,6 +185,20 @@ begin
     raise exception 'Informe um WhatsApp válido com DDD.';
   end if;
 
+  -- Liberação gradual: piso mínimo desce com o tempo da janela,
+  -- então números bem baixinhos só saem perto do encerramento.
+  if v_campaign.type = 'menor_cota' and coalesce(v_campaign.low_release,'normal') <> 'off'
+     and v_campaign.starts_at is not null and v_campaign.ends_at is not null
+     and v_campaign.ends_at > v_campaign.starts_at then
+    v_progress := least(1, greatest(0,
+      extract(epoch from (now() - v_campaign.starts_at)) /
+      extract(epoch from (v_campaign.ends_at - v_campaign.starts_at))));
+    if v_campaign.low_release = 'suave' then v_start_frac := 0.10; v_curve := 1.5;
+    elsif v_campaign.low_release = 'forte' then v_start_frac := 0.50; v_curve := 2.5;
+    else v_start_frac := 0.25; v_curve := 2; end if;
+    v_floor := floor(v_campaign.total_quotas * v_start_frac * power(1 - v_progress, v_curve))::int;
+  end if;
+
   select coalesce(array_agg(n), '{}') into v_taken
     from public.orders o, unnest(o.numbers) as n
    where o.campaign_id = p_campaign_id and o.status in ('paid','pending');
@@ -187,8 +207,15 @@ begin
     raise exception 'Não há cotas suficientes disponíveis nesta campanha.';
   end if;
 
+  while v_floor > 0 and (
+    (v_campaign.total_quotas - v_floor) -
+    (select count(*) from unnest(v_taken) as n where n >= v_floor)
+  ) < p_qty loop
+    v_floor := v_floor / 2;
+  end loop;
+
   while coalesce(array_length(v_numbers, 1), 0) < p_qty loop
-    v_candidate := floor(random() * v_campaign.total_quotas)::int;
+    v_candidate := v_floor + floor(random() * (v_campaign.total_quotas - v_floor))::int;
     if not (v_candidate = any(v_taken)) and not (v_candidate = any(v_numbers)) then
       v_numbers := array_append(v_numbers, v_candidate);
     end if;
