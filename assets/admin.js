@@ -182,7 +182,7 @@
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
             <h3>${esc(c.title)}</h3><span class="status st-${c.status}">${{ active: "Ativa", finished: "Concluída", draft: "Rascunho" }[c.status] || c.status}</span>
           </div>
-          <p class="draw">🏆 ${esc(c.prize)} • ${brl(c.price_cents)}/cota • mín. ${c.min_quotas}<br>
+          <p class="draw">🏆 ${Store.campaignPrizes(c).map((pr,i)=>`${["🥇","🥈","🥉"][i]||"🏅"} ${esc(pr)}`).join(" • ")}<br>${brl(c.price_cents)}/cota • mín. ${c.min_quotas}<br>
           ${c.type === "menor_cota"
             ? `⏰ <strong>MENOR COTA</strong>: ${fmtDate(c.starts_at)} → ${fmtDate(c.ends_at)}<br>🥇 Menor paga até agora: <strong>${c.lowest_paid_number != null ? Store.padNumber(c.lowest_paid_number, c.total_quotas) : "—"}</strong>${c.lowest_holder ? " (" + esc(c.lowest_holder) + ")" : ""}`
             : `🗓️ Sorteio: ${fmtDate(c.draw_date)}`}</p>
@@ -212,8 +212,12 @@
             <option value="normal" ${c.type !== "menor_cota" ? "selected" : ""}>🎲 Normal (sorteio na data marcada)</option>
             <option value="menor_cota" ${c.type === "menor_cota" ? "selected" : ""}>🥇 Menor Cota (janela de horário — menor número ganha)</option>
           </select></label>
-        <label class="field"><span>Prêmio</span>
-          <input class="input" id="cf-prize" required value="${esc(c.prize)}" placeholder="Ex.: R$ 1.000,00 no Pix"></label>
+        <div class="field" style="margin-bottom:12px">
+          <span style="display:block;font-size:.85rem;font-weight:700;color:var(--muted);margin-bottom:6px">🏆 Prêmios por colocação — só o principal ou vários lugares, você decide</span>
+          <div id="cf-prizes"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="cf-add-prize">➕ Adicionar lugar (2º, 3º…)</button>
+          <p class="muted" style="font-size:.84rem;margin-top:7px">Na Menor Cota: 1º = menor número, 2º = segundo menor de outro comprador, e assim por diante.</p>
+        </div>
         <div class="form-grid">
           <label class="field"><span>Valor da cota (R$)</span>
             <input class="input" id="cf-price" required type="number" step="0.01" min="0.01" value="${(c.price_cents / 100).toFixed(2)}"></label>
@@ -262,7 +266,7 @@
       </div>
       ${winners.length ? `<div class="grid">${winners.map((w) => `
         <article class="card winner-card"><div class="avatar">🏆</div><div style="flex:1">
-          <h4>${esc(w.name)}</h4><p>${esc(w.campaign_title)}</p>
+          <h4>${w.place ? (["🥇","🥈","🥉"][w.place-1] || "🏅") + " " + w.place + "º lugar — " : ""}${esc(w.name)}</h4><p>${esc(w.campaign_title)}${w.prize ? " • " + esc(w.prize) : ""}</p>
           <p>Número: <span class="lucky">${esc(w.lucky_number)}</span> • ${fmtDate(w.draw_date)}</p>
           <button class="btn btn-danger btn-sm mt" data-delete-winner="${w.id}">Excluir</button>
         </div></article>`).join("")}</div>`
@@ -450,6 +454,29 @@
   }
 
   function bindCampaignForm(existing) {
+    const prizesBox = document.getElementById("cf-prizes");
+    let prizes = existing ? [...Store.campaignPrizes(existing)] : [""];
+    if (!prizes.length) prizes = [""];
+    function renderPrizes() {
+      prizesBox.innerHTML = prizes.map((prize, i) => `
+        <div class="prize-row">
+          <span class="place-label">${["🥇","🥈","🥉"][i] || "🏅"} ${i+1}º</span>
+          <input class="input cf-prize-input" data-index="${i}" value="${esc(prize)}" placeholder="${i===0 ? "Prêmio principal — ex.: R$ 300,00 no Pix" : `Prêmio do ${i+1}º lugar`}">
+          ${prizes.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" data-remove-prize="${i}">✕</button>` : ""}
+        </div>`).join("");
+      prizesBox.querySelectorAll(".cf-prize-input").forEach(input =>
+        input.addEventListener("input", () => { prizes[Number(input.dataset.index)] = input.value; }));
+      prizesBox.querySelectorAll("[data-remove-prize]").forEach(btn =>
+        btn.addEventListener("click", () => { prizes.splice(Number(btn.dataset.removePrize), 1); renderPrizes(); }));
+    }
+    renderPrizes();
+    document.getElementById("cf-add-prize").addEventListener("click", () => {
+      if (prizes.length >= 20) { toast("Máximo de 20 lugares.", true); return; }
+      prizes.push("");
+      renderPrizes();
+      const inputs = prizesBox.querySelectorAll(".cf-prize-input");
+      inputs[inputs.length - 1].focus();
+    });
     document.getElementById("cf-cancel").addEventListener("click", closeModal);
     document.getElementById("campaign-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -457,6 +484,10 @@
       const type = document.getElementById("cf-type").value;
       const startsValue = document.getElementById("cf-starts").value;
       const endsValue = document.getElementById("cf-ends").value;
+      if (!prizes.map(x => x.trim()).filter(Boolean).length) {
+        toast("Informe pelo menos o prêmio principal.", true);
+        return;
+      }
       if (type === "menor_cota" && (!startsValue || !endsValue || new Date(endsValue) <= new Date(startsValue))) {
         toast("Na Menor Cota, informe abertura e encerramento válidos (encerramento depois da abertura).", true);
         return;
@@ -465,7 +496,8 @@
         await Store.saveCampaign({
           id: existing ? existing.id : null,
           title: document.getElementById("cf-title").value,
-          prize: document.getElementById("cf-prize").value,
+          prize: prizes.filter(Boolean)[0] || "",
+          prizes: prizes.map(x => x.trim()).filter(Boolean),
           price_cents: Math.round(parseFloat(document.getElementById("cf-price").value.replace(",", ".")) * 100),
           total_quotas: document.getElementById("cf-total").value,
           min_quotas: document.getElementById("cf-min").value,
@@ -506,7 +538,9 @@
             name: order.buyer_name,
             campaign_title: c.title,
             lucky_number: Store.padNumber(number, c.total_quotas),
-            phone_masked: phone ? `(${phone.slice(-11, -9)}) ****-${phone.slice(-4)}` : ""
+            phone_masked: phone ? `(${phone.slice(-11, -9)}) ****-${phone.slice(-4)}` : "",
+            place: 1,
+            prize: Store.campaignPrizes(c)[0] || ""
           });
           if (c.type === "menor_cota") {
             await Store.saveCampaign({ ...c, status: "finished" });
@@ -519,19 +553,60 @@
       });
   }
 
+  function showDrawWinners(c, winners) {
+    const prizes = Store.campaignPrizes(c);
+    const box = document.getElementById("draw-result");
+    box.innerHTML = `<div class="podium">${winners.map(w => `
+      <div class="podium-row ${w.place===1?"first":""}">
+        <span class="podium-medal">${["🥇","🥈","🥉"][w.place-1] || "🏅"}</span>
+        <div style="flex:1">
+          <div class="podium-place">${w.place}º lugar • ${esc(prizes[w.place-1] || "")}</div>
+          <div class="podium-prize">${esc(w.order.buyer_name)}</div>
+          <div class="muted" style="font-size:.87rem">Número <strong>${Store.padNumber(w.number, c.total_quotas)}</strong> • WhatsApp ${esc(w.order.phone)}</div>
+        </div>
+        <a class="btn btn-green btn-sm" target="_blank" rel="noopener"
+           href="https://wa.me/${Store.onlyDigits(w.order.phone).length <= 11 ? "55" + Store.onlyDigits(w.order.phone) : Store.onlyDigits(w.order.phone)}?text=${encodeURIComponent(`Parabéns, ${w.order.buyer_name}! 🎉 Você ficou em ${w.place}º lugar na campanha "${c.title}" com o número ${Store.padNumber(w.number, c.total_quotas)} e ganhou ${prizes[w.place-1] || ""}!`)}">Avisar</a>
+      </div>`).join("")}</div>
+      ${winners.length < prizes.length ? `<p class="muted mb">⚠️ Só ${winners.length} comprador(es) com cotas pagas para ${prizes.length} lugares.</p>` : ""}
+      <button class="btn btn-gold btn-block" id="draw-publish-all">🏆 Publicar todos os ganhadores</button>`;
+    document.getElementById("draw-publish-all").addEventListener("click", async () => {
+      try {
+        for (const w of winners) {
+          const phone = Store.onlyDigits(w.order.phone);
+          await Store.saveWinner({
+            name: w.order.buyer_name,
+            campaign_title: c.title,
+            lucky_number: Store.padNumber(w.number, c.total_quotas),
+            phone_masked: phone ? `(${phone.slice(-11, -9)}) ****-${phone.slice(-4)}` : "",
+            place: w.place,
+            prize: prizes[w.place-1] || ""
+          });
+        }
+        await Store.saveCampaign({ ...c, status: "finished" });
+        toast("Ganhadores publicados! 🏆");
+        closeModal();
+        tab = "winners";
+        await refresh();
+      } catch (e) { toast(e.message || "Erro ao publicar.", true); }
+    });
+  }
+
   function drawModal(campaignId) {
     const c = campaigns.find((x) => String(x.id) === String(campaignId));
     if (c.type === "menor_cota") {
       openModal(`<h3>🥇 Apuração Menor Cota — ${esc(c.title)}</h3>
         <p class="sub">Janela: ${fmtDate(c.starts_at)} → ${fmtDate(c.ends_at)}.<br>
-        Ganha o dono do <strong>menor número entre as cotas pagas</strong>. Confira se todos os Pix recebidos já foram confirmados em Pedidos antes de apurar.</p>
-        <button class="btn btn-gold btn-block" id="draw-lowest" style="padding:15px">🥇 Apurar menor cota agora</button>
+        ${Store.campaignPrizes(c).length > 1
+          ? `Serão apurados os <strong>${Store.campaignPrizes(c).length} lugares</strong>: 1º = menor número, 2º = segundo menor de outro comprador, e assim por diante.`
+          : "Ganha o dono do <strong>menor número entre as cotas pagas</strong>."}
+        Confira se todos os Pix recebidos já foram confirmados em Pedidos antes de apurar.</p>
+        <button class="btn btn-gold btn-block" id="draw-lowest" style="padding:15px">🥇 Apurar ${Store.campaignPrizes(c).length > 1 ? "todos os lugares" : "menor cota"} agora</button>
         <div id="draw-result" class="mt"></div>
         <button class="btn btn-ghost btn-block mt" onclick="document.getElementById('modal-bg').classList.remove('open')">Fechar</button>`);
       document.getElementById("draw-lowest").addEventListener("click", async () => {
         try {
-          const result = await Store.lowestWinner(c.id);
-          showDrawWinner(c, result.number, result.order);
+          const winners = await Store.lowestWinners(c.id, Store.campaignPrizes(c).length);
+          showDrawWinners(c, winners);
         } catch (e) { toast(e.message, true); }
       });
       return;
@@ -542,7 +617,7 @@
         <input class="input" id="draw-number" inputmode="numeric" placeholder="Digite o número sorteado"></label>
       <button class="btn btn-gold btn-block" id="draw-find">🔎 Encontrar o dono do número</button>
       <hr style="border-color:var(--line);margin:20px 0">
-      <p style="font-weight:800" class="mb">Opção 2 — sortear entre as cotas pagas</p>
+      <p style="font-weight:800" class="mb">Opção 2 — sortear entre as cotas pagas${Store.campaignPrizes(c).length > 1 ? ` (${Store.campaignPrizes(c).length} lugares, compradores diferentes)` : ""}</p>
       <button class="btn btn-green btn-block" id="draw-random">🎲 Sortear agora</button>
       <div id="draw-result" class="mt"></div>
       <button class="btn btn-ghost btn-block mt" onclick="document.getElementById('modal-bg').classList.remove('open')">Fechar</button>`);
@@ -557,8 +632,8 @@
     });
     document.getElementById("draw-random").addEventListener("click", async () => {
       try {
-        const result = await Store.drawWinner(c.id);
-        showWinner(result.number, result.order);
+        const winners = await Store.drawWinners(c.id, Store.campaignPrizes(c).length);
+        showDrawWinners(c, winners);
       } catch (e) { toast(e.message, true); }
     });
   }
