@@ -84,6 +84,7 @@
           id: "camp-menor-cota",
           title: "Menor Cota Relâmpago R$ 300",
           prize: "R$ 300,00 no Pix",
+          prizes: ["R$ 300,00 no Pix", "R$ 100,00 no Pix", "R$ 50,00 no Pix"],
           description:
             "🏆 SORTEIO DE MENOR COTA\n\n" +
             "⏰ Vendas abertas só dentro do horário da campanha (ex.: das 12h às 14h).\n" +
@@ -177,6 +178,12 @@
     mode: online ? "online" : "demo",
     padNumber,
     onlyDigits,
+
+    /* Lista de prêmios por colocação (1º, 2º, 3º...) */
+    campaignPrizes(c) {
+      if (c && Array.isArray(c.prizes) && c.prizes.filter(Boolean).length) return c.prizes.filter(Boolean);
+      return c && c.prize ? [c.prize] : [];
+    },
 
     /* Estado da campanha: draft | scheduled (ainda não abriu) |
        open (vendendo) | closed (janela encerrada) | finished */
@@ -392,9 +399,12 @@
     },
 
     async saveCampaign(campaign) {
+      const prizes = (Array.isArray(campaign.prizes) ? campaign.prizes : [campaign.prize])
+        .map((x) => String(x || "").trim()).filter(Boolean).slice(0, 20);
       const clean = {
         title: campaign.title.trim(),
-        prize: campaign.prize.trim(),
+        prize: prizes[0] || campaign.prize.trim(),
+        prizes,
         description: campaign.description || "",
         image_url: campaign.image_url || "",
         price_cents: Math.round(Number(campaign.price_cents)),
@@ -444,6 +454,8 @@
         campaign_title: winner.campaign_title.trim(),
         lucky_number: String(winner.lucky_number).trim(),
         phone_masked: winner.phone_masked || "",
+        place: winner.place || null,
+        prize: winner.prize || "",
         draw_date: winner.draw_date || new Date().toISOString()
       };
       if (online) {
@@ -485,6 +497,44 @@
       }));
       if (!best) throw new Error("Ainda não há cotas pagas nesta campanha.");
       return best;
+    },
+    /* Apuração completa da Menor Cota: 1º = menor número, 2º = segundo
+       menor de outro comprador, e assim por diante. */
+    async lowestWinners(campaignId, places) {
+      const orders = await Store.adminOrders();
+      const paid = orders.filter((o) => o.campaign_id === campaignId && o.status === "paid");
+      const entries = [];
+      paid.forEach((o) => o.numbers.forEach((n) => entries.push({ number: n, order: o })));
+      entries.sort((a, b) => a.number - b.number);
+      const winners = [];
+      const usedPhones = new Set();
+      for (const entry of entries) {
+        if (usedPhones.has(entry.order.phone)) continue;
+        usedPhones.add(entry.order.phone);
+        winners.push({ place: winners.length + 1, number: entry.number, order: entry.order });
+        if (winners.length >= places) break;
+      }
+      if (!winners.length) throw new Error("Ainda não há cotas pagas nesta campanha.");
+      return winners;
+    },
+    /* Sorteio normal com vários lugares (compradores diferentes) */
+    async drawWinners(campaignId, places) {
+      const orders = await Store.adminOrders();
+      const paid = orders.filter((o) => o.campaign_id === campaignId && o.status === "paid");
+      const pool = paid.flatMap((o) => o.numbers.map((n) => ({ number: n, order: o })));
+      if (!pool.length) throw new Error("Ainda não há cotas pagas nesta campanha.");
+      const winners = [];
+      const usedPhones = new Set();
+      const buf = new Uint32Array(1);
+      let guard = 0;
+      while (winners.length < places && guard++ < pool.length * 20) {
+        crypto.getRandomValues(buf);
+        const pick = pool[buf[0] % pool.length];
+        if (usedPhones.has(pick.order.phone)) continue;
+        usedPhones.add(pick.order.phone);
+        winners.push({ place: winners.length + 1, number: pick.number, order: pick.order });
+      }
+      return winners;
     },
     async drawWinner(campaignId) {
       const orders = await Store.adminOrders();
