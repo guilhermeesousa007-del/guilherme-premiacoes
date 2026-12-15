@@ -235,6 +235,14 @@
             <input class="input" id="cf-ends" type="datetime-local" value="${toLocalInput(c.ends_at)}"></label>
         </div>
         <p class="muted mb" style="font-size:.87rem">Exemplo Menor Cota: abre hoje às 12:00, encerra às 14:00. Ao encerrar, ganha o dono do menor número pago (ex.: 0017).</p>
+        <label class="field"><span>🐢 Liberação dos números menores</span>
+          <select class="input" id="cf-low-release">
+            <option value="normal" ${!c.low_release || c.low_release==="normal" ? "selected" : ""}>Normal (recomendado) — baixinhos só perto do fim</option>
+            <option value="suave" ${c.low_release==="suave" ? "selected" : ""}>Suave — libera um pouco mais cedo</option>
+            <option value="forte" ${c.low_release==="forte" ? "selected" : ""}>Forte — segura os menores até o finalzinho</option>
+            <option value="off" ${c.low_release==="off" ? "selected" : ""}>Desligado — qualquer número pode sair a qualquer hora</option>
+          </select></label>
+        <p class="muted mb" style="font-size:.87rem">Com a liberação gradual, no começo só saem números mais altos e o piso vai descendo com o tempo — assim um número tipo 0017 não sai logo de primeira e a disputa fica aberta até encerrar.</p>
         <label class="field"><span>Status</span>
           <select class="input" id="cf-status">
             <option value="active" ${c.status === "active" ? "selected" : ""}>🟢 Ativa (vendendo)</option>
@@ -503,6 +511,7 @@
           min_quotas: document.getElementById("cf-min").value,
           draw_date: dateValue ? new Date(dateValue).toISOString() : null,
           type,
+          low_release: document.getElementById("cf-low-release").value,
           starts_at: startsValue ? new Date(startsValue).toISOString() : null,
           ends_at: endsValue ? new Date(endsValue).toISOString() : null,
           status: document.getElementById("cf-status").value,
