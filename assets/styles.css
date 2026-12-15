@@ -168,3 +168,64 @@ tr:last-child td{border-bottom:0}
 .order-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
 .order-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
 .whats-float{position:fixed;right:16px;bottom:16px;z-index:60;background:#25d366;color:#052e16;font-weight:900;border-radius:999px;padding:13px 19px;box-shadow:var(--shadow)}
+
+/* ============================================================
+   V2 — visual moderno (2026)
+   ============================================================ */
+body{font-family:'Inter',system-ui,-apple-system,Roboto,Arial,sans-serif;background:
+  radial-gradient(900px 480px at 85% -120px,rgba(245,197,24,.13),transparent 60%),
+  radial-gradient(900px 520px at 8% -80px,rgba(34,197,94,.16),transparent 60%),
+  var(--bg);background-attachment:fixed}
+h1,h2,h3,.logo,.sec-title,.stat b,.price-line .price{font-family:'Sora','Inter',system-ui,sans-serif;letter-spacing:-.01em}
+.topbar{background:linear-gradient(90deg,#14532d,var(--green2),#14532d);background-size:200% 100%;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:200% 0}}
+header{background:rgba(11,15,14,.78);border-bottom:1px solid rgba(255,255,255,.07);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.logo-badge{background:linear-gradient(135deg,#ffe066,var(--gold) 45%,var(--gold2));border-radius:13px;box-shadow:0 8px 22px rgba(245,197,24,.35)}
+.btn{border-radius:14px}
+.btn-green{background:linear-gradient(135deg,#4ade80,var(--green) 55%,var(--green2));box-shadow:0 10px 26px rgba(34,197,94,.38)}
+.btn-green:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.btn-gold{background:linear-gradient(135deg,#ffe066,var(--gold) 55%,var(--gold2));box-shadow:0 10px 26px rgba(245,197,24,.30)}
+.hero{padding:56px 0 6px;background:none;position:relative}
+.hero h1{font-size:clamp(2rem,6vw,3.2rem)}
+.hero h1 .hl{background:linear-gradient(92deg,#ffe066,var(--gold) 40%,#4ade80);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .live-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.45);color:#fca5a5;font-weight:800;font-size:.8rem;padding:6px 14px;border-radius:999px;margin-bottom:16px;letter-spacing:.06em}
+.live-dot{width:9px;height:9px;border-radius:50%;background:#ef4444;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}50%{box-shadow:0 0 0 7px rgba(239,68,68,0)}}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:760px;margin:28px auto 4px}
+.hero-stat{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:16px 10px;backdrop-filter:blur(8px)}
+.hero-stat b{display:block;font-family:'Sora',sans-serif;font-size:1.45rem;font-weight:800}
+.hero-stat span{color:var(--muted);font-size:.8rem;font-weight:600}
+.trust span{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.09)}
+.card,.panel,.step,.stat,.order-card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015)),var(--card);border-color:rgba(255,255,255,.09);border-radius:20px}
+.campaign-card{transition:transform .2s,border-color .2s,box-shadow .2s}
+.campaign-card:hover{transform:translateY(-5px);border-color:rgba(74,222,128,.45);box-shadow:0 22px 44px rgba(0,0,0,.5),0 0 0 1px rgba(74,222,128,.12)}
+.campaign-media{background:linear-gradient(135deg,#166534,#052e16 60%,#1a1400)}
+.prize-art .big{font-family:'Sora',sans-serif;background:linear-gradient(92deg,#fff7cc,#ffe066,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.progress{height:12px;background:rgba(255,255,255,.06)}
+.progress>div{background:linear-gradient(90deg,var(--green2),#4ade80,var(--gold));background-size:200% 100%;animation:shine 3.5s linear infinite}
+.badge{backdrop-filter:blur(6px)}
+.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px;align-items:center}
+.filter-chip{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);color:var(--muted);padding:10px 17px;border-radius:999px;font-weight:800;font-size:.9rem;transition:.15s}
+.filter-chip:hover{color:var(--text)}
+.filter-chip.sel{background:linear-gradient(135deg,#4ade80,var(--green2));color:#04150a;border-color:transparent;box-shadow:0 8px 20px rgba(34,197,94,.35)}
+.search-box{flex:1;min-width:190px}
+.countdown-chip{display:inline-flex;gap:7px;align-items:center;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:#fcd34d;font-weight:800;border-radius:999px;padding:5px 13px;font-size:.86rem;font-variant-numeric:tabular-nums;margin-top:9px}
+.hot-chip{display:inline-block;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.5);color:#fca5a5;font-weight:800;border-radius:999px;padding:4px 11px;font-size:.78rem;margin-left:8px}
+.share-row{display:flex;gap:8px;margin-top:10px}
+.share-row .btn{flex:1}
+.live-banner{border:1px solid rgba(239,68,68,.4);background:linear-gradient(135deg,rgba(239,68,68,.13),rgba(245,197,24,.08)),var(--card);border-radius:20px;padding:20px;margin-bottom:8px}
+.live-banner h3{font-family:'Sora',sans-serif;font-size:1.2rem}
+.modal{border-radius:24px 24px 0 0}
+@media(min-width:640px){.modal{border-radius:24px}}
+.pack{border-radius:15px;transition:.15s}
+.pack:hover{border-color:rgba(74,222,128,.5);transform:translateY(-2px)}
+.pack.sel{box-shadow:0 8px 20px rgba(34,197,94,.25)}
+.num{border-radius:10px}
+.whats-float{background:linear-gradient(135deg,#4ade80,#25d366);box-shadow:0 14px 32px rgba(37,211,102,.4)}
+.chart{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:14px}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.chart-bar{width:100%;max-width:52px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#4ade80,var(--green2));min-height:4px;transition:height .5s}
+.chart-col small{color:var(--muted);font-size:.72rem;font-weight:700;text-align:center}
+.chart-col .val{font-size:.74rem;font-weight:800;color:#86efac}
+.fade-in{animation:fadeUp .45s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
