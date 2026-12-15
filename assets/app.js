@@ -39,6 +39,7 @@
   function closeModal() {
     document.getElementById("modal-bg").classList.remove("open");
     if (window._pixTimer) clearInterval(window._pixTimer);
+    if (window._pixPoll) clearInterval(window._pixPoll);
   }
   document.getElementById("modal-bg").addEventListener("click", (e) => {
     if (e.target.id === "modal-bg") closeModal();
@@ -408,7 +409,13 @@
       try {
         const order = await Store.createOrder({ campaign: c, qty, name, phone, email });
         localStorage.setItem("gp_buyer", JSON.stringify({ name, phone, email }));
-        pixModal(c, order);
+        let charge = null;
+        if (CFG.paymentMode === "mercadopago" && Store.mode === "online") {
+          btn.textContent = "Gerando cobrança Pix… ⚡";
+          try { charge = await Store.createPixCharge(order); }
+          catch (e) { toast("Cobrança automática indisponível, usando Pix manual.", true); }
+        }
+        pixModal(c, order, charge);
       } catch (err) {
         toast(err.message || "Erro ao reservar. Tente novamente.", true);
         btn.disabled = false; btn.textContent = "Reservar e gerar Pix →";
@@ -416,20 +423,23 @@
     });
   }
 
-  function pixModal(c, order) {
-    const payload = pixPayload(order.total_cents, order.code);
+  function pixModal(c, order, charge) {
+    const automatic = Boolean(charge && charge.qr_code);
+    const payload = automatic ? charge.qr_code : pixPayload(order.total_cents, order.code);
     const numbers = [...order.numbers].sort((a, b) => a - b);
     const whatsText = encodeURIComponent(
       `Olá! Acabei de reservar ${order.qty} cotas da campanha "${c.title}".\nPedido: ${order.code}\nNome: ${order.buyer_name}\nValor: ${brl(order.total_cents)}\nSegue o comprovante do Pix 👇`
     );
     openModal(`
       <h3>✅ Cotas reservadas!</h3>
-      <p class="sub">Pedido <strong>${esc(order.code)}</strong> • Pague o Pix abaixo para confirmar suas cotas.</p>
+      <p class="sub">Pedido <strong>${esc(order.code)}</strong> • Pague o Pix abaixo para confirmar suas cotas.
+      ${automatic ? "<br>⚡ <strong>Baixa automática:</strong> assim que o Pix cair, suas cotas são confirmadas sozinhas aqui na tela." : ""}</p>
+      <div id="pix-status"></div>
       <div class="timer" id="pix-timer">--:--</div>
       <p class="muted center" style="font-size:.85rem">tempo restante para pagar</p>
       <div class="qr-box" id="qr"></div>
       <p class="center" style="font-size:1.3rem;font-weight:900;color:var(--green)">${brl(order.total_cents)}</p>
-      <p class="muted center mb" style="font-size:.86rem">Recebedor: ${esc(cfg("pixName"))} • Chave: ${esc(cfg("pixKey"))}</p>
+      <p class="muted center mb" style="font-size:.86rem">${automatic ? "Pagamento processado pelo Mercado Pago" : `Recebedor: ${esc(cfg("pixName"))} • Chave: ${esc(cfg("pixKey"))}`}</p>
       <div class="pix-code" id="pix-code">${esc(payload)}</div>
       <button class="btn btn-gold btn-block mt" id="copy-pix">📋 Copiar Pix copia e cola</button>
       <a class="btn btn-green btn-block mt" target="_blank" rel="noopener"
@@ -465,6 +475,27 @@
     };
     tick();
     window._pixTimer = setInterval(tick, 1000);
+    if (automatic) {
+      const statusBox = document.getElementById("pix-status");
+      if (statusBox) statusBox.innerHTML = `<p class="center muted" style="font-size:.9rem">⏳ Aguardando pagamento… a confirmação é automática.</p>`;
+      window._pixPoll = setInterval(async () => {
+        try {
+          const status = await Store.orderStatus(order.phone, order.access_code, order.code);
+          if (status === "paid") {
+            clearInterval(window._pixPoll);
+            if (window._pixTimer) clearInterval(window._pixTimer);
+            const box = document.getElementById("pix-status");
+            if (box) box.innerHTML = `<div class="access-code" style="border-color:var(--green);background:rgba(34,197,94,.14)">
+              <div style="font-size:1.15rem;font-weight:900;color:#4ade80">✅ Pagamento confirmado!</div>
+              <div style="font-size:.9rem">Suas cotas já estão valendo. Boa sorte! 🍀</div></div>`;
+            document.querySelectorAll("#modal .num.pending").forEach(n => { n.classList.remove("pending"); n.classList.add("paid"); });
+            const timerEl = document.getElementById("pix-timer");
+            if (timerEl) timerEl.textContent = "PAGO ✅";
+            toast("Pagamento confirmado automaticamente! ✅");
+          }
+        } catch (e) { /* tenta de novo no próximo ciclo */ }
+      }, 5000);
+    }
   }
 
   async function pageMyQuotas() {
