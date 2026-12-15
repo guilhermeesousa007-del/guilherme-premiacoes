@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel do Administrador</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23f5c518'/><text x='50' y='68' font-size='52' font-weight='900' text-anchor='middle' fill='%231a1400'>G</text></svg>">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header>
+  <div class="container header-in">
+    <a class="logo" href="index.html">
+      <span class="logo-badge" id="logo-badge">GP</span>
+      <span>Painel do Administrador<small id="brand-name">GUILHERME PREMIAÇÕES</small></span>
+    </a>
+    <nav class="main">
+      <a href="index.html" class="keep">← Ver site</a>
+      <button class="btn btn-ghost btn-sm hidden" id="logout-btn">Sair</button>
+    </nav>
+  </div>
+</header>
+
+<main class="admin-wrap" id="admin-app"></main>
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>

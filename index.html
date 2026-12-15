@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guilherme Premiações — Sorteios e Rifas Online</title>
+<meta name="description" content="Participe dos sorteios, escolha suas cotas, pague via Pix e concorra a prêmios em dinheiro. Consulte suas cotas a qualquer momento.">
+<meta property="og:title" content="Guilherme Premiações">
+<meta property="og:description" content="Cotas a partir de poucos centavos. Pague no Pix e concorra!">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23f5c518'/><text x='50' y='68' font-size='52' font-weight='900' text-anchor='middle' fill='%231a1400'>G</text></svg>">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="topbar">⚡ Pagamento via Pix • Números gerados na hora • Resultado transparente</div>
+<header>
+  <div class="container header-in">
+    <a class="logo" href="#/">
+      <span class="logo-badge" id="logo-badge">GP</span>
+      <span><span id="brand-name">Guilherme Premiações</span><small id="brand-city">BALSAS - MA</small></span>
+    </a>
+    <nav class="main">
+      <a href="#/">Campanhas</a>
+      <a href="#/ganhadores">Ganhadores</a>
+      <a href="#/como-funciona">Como funciona</a>
+      <a class="keep btn btn-gold btn-sm" href="#/minhas-cotas">🎟️ Minhas cotas</a>
+    </nav>
+  </div>
+</header>
+
+<main id="app" class="container"></main>
+
+<footer>
+  <div class="container">
+    <p><strong id="footer-brand">Guilherme Premiações</strong> • <span id="footer-city">Balsas - MA</span></p>
+    <p class="mt">
+      <a id="footer-whats" href="#" target="_blank" rel="noopener">WhatsApp</a> •
+      <a id="footer-insta" href="#" target="_blank" rel="noopener">Instagram</a> •
+      <a href="admin.html">Área do administrador</a>
+    </p>
+    <p class="mt">Participação permitida apenas para maiores de 18 anos. Confira o regulamento de cada campanha antes de participar. Este site não é afiliado à Caixa Econômica Federal.</p>
+  </div>
+</footer>
+
+<a class="whats-float" id="whats-float" href="#" target="_blank" rel="noopener">💬 Suporte</a>
+
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
