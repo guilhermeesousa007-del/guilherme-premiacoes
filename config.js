@@ -35,6 +35,14 @@ window.SITE_CONFIG = {
   supabaseUrl: "",
   supabaseAnonKey: "",
 
+  /* Baixa automática do Pix:
+     "manual"      = comprador envia comprovante e você confirma no painel
+     "mercadopago" = Pix dinâmico via Mercado Pago; pagou, o sistema dá
+                     baixa sozinho e as cotas são confirmadas na hora.
+                     Requer Supabase online + funções publicadas
+                     (veja supabase/BAIXA-AUTOMATICA.md). */
+  paymentMode: "manual",
+
   // Regras gerais
   reservationMinutes: 15,             // tempo para pagar antes de liberar as cotas
   minAge: 18
