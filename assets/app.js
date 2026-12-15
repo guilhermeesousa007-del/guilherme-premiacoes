@@ -88,11 +88,18 @@
     const pct = Math.min(100, Math.round((sold / c.total_quotas) * 100));
     return { sold, pct };
   }
+  function shareLinks(c) {
+    const url = location.origin + location.pathname + "#/campanha/" + c.id;
+    const text = encodeURIComponent(`🍀 ${c.title} — prêmio ${c.prize}! Cota só ${brl(c.price_cents)}. Participa aqui: ${url}`);
+    return { url, whats: `https://wa.me/?text=${text}`, telegram: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${text}` };
+  }
   function campaignCard(c) {
     const { pct } = progress(c);
     const remaining = c.total_quotas - (c.sold_paid || 0) - (c.sold_pending || 0);
+    const state = Store.campaignState(c);
+    const share = shareLinks(c);
     return `
-    <article class="card campaign-card">
+    <article class="card campaign-card fade-in">
       <a href="#/campanha/${c.id}">
         <div class="campaign-media">${campaignMedia(c)}${statusBadge(c)}
           <span class="badge-price">${brl(c.price_cents)} / cota</span></div>
@@ -104,10 +111,17 @@
              ${c.lowest_paid_number != null ? `<br>🥇 Menor cota até agora: <span class="lucky">${Store.padNumber(c.lowest_paid_number, c.total_quotas)}</span> ${c.lowest_holder ? "de " + firstName(c.lowest_holder) : ""}` : `<br>🥇 Nenhuma cota paga ainda — a menor pode ser sua!`}</p>`
           : `<p class="draw">🗓️ Sorteio: ${fmtDate(c.draw_date)}</p>`}
         <div class="progress"><div style="width:${pct}%"></div></div>
-        <div class="progress-meta"><span>${pct}% vendido</span><span>${remaining.toLocaleString("pt-BR")} cotas restantes</span></div>
-        ${Store.campaignState(c) === "open"
+        <div class="progress-meta"><span>${pct}% vendido${pct >= 80 && state === "open" ? '<span class="hot-chip">🔥 quase acabando</span>' : ""}</span><span>${remaining.toLocaleString("pt-BR")} cotas restantes</span></div>
+        ${c.type === "menor_cota" && state === "open" ? `<div class="countdown-chip">⏳ Encerra em <span data-countdown="${c.ends_at}">${countdownText(c.ends_at)}</span></div>` : ""}
+        ${c.type === "menor_cota" && state === "scheduled" ? `<div class="countdown-chip">⏰ Abre em <span data-countdown="${c.starts_at}">${countdownText(c.starts_at)}</span></div>` : ""}
+        ${state === "open"
           ? `<a class="btn btn-green btn-block" href="#/campanha/${c.id}">🎟️ Quero participar</a>`
-          : `<a class="btn btn-ghost btn-block" href="#/campanha/${c.id}">${Store.campaignState(c) === "scheduled" ? "⏰ Ver horário e regras" : "Ver detalhes"}</a>`}
+          : `<a class="btn btn-ghost btn-block" href="#/campanha/${c.id}">${state === "scheduled" ? "⏰ Ver horário e regras" : "Ver detalhes"}</a>`}
+        <div class="share-row">
+          <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${share.whats}">💬 WhatsApp</a>
+          <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${share.telegram}">✈️ Telegram</a>
+          <button class="btn btn-ghost btn-sm" data-copy-link="${esc(share.url)}">🔗 Copiar link</button>
+        </div>
       </div>
     </article>`;
   }
@@ -130,35 +144,94 @@
   }
 
   /* ---------- páginas ---------- */
+  let homeFilter = "all";
+  let homeSearch = "";
   async function pageHome() {
-    app.innerHTML = `<div class="hero"><h1>Sua sorte pode estar a<br><span class="hl">uma cota de distância</span> 🍀</h1>
+    app.innerHTML = `<div class="hero">
+      <div class="live-pill"><span class="live-dot"></span> SORTEIOS AO VIVO • BALSAS - MA</div>
+      <h1>Sua sorte pode estar a<br><span class="hl">uma cota de distância</span> 🍀</h1>
       <p>${esc(cfg("tagline"))}. Escolha quantas cotas quiser, os números são gerados aleatoriamente na hora e você paga via Pix.</p>
+      <div class="hero-stats" id="hero-stats">
+        <div class="hero-stat"><b>—</b><span>campanhas ativas</span></div>
+        <div class="hero-stat"><b>—</b><span>cotas já pagas</span></div>
+        <div class="hero-stat"><b>—</b><span>participantes</span></div>
+        <div class="hero-stat"><b>⚡ Pix</b><span>pagamento instantâneo</span></div>
+      </div>
       <div class="trust"><span>⚡ Pix aprovado rápido</span><span>🎲 Números aleatórios</span><span>🏆 Ganhadores publicados</span><span>📱 Consulte suas cotas</span></div></div>
       ${demoBanner()}
-      <section><h2 class="sec-title">⚡ Campanhas</h2><div id="campaigns"><p class="muted">Carregando campanhas…</p></div></section>
+      <div id="live-now"></div>
+      <section><h2 class="sec-title">⚡ Campanhas</h2>
+        <div class="filters" id="filters">
+          ${[["all","Todas"],["open","🟢 Abertas"],["menor_cota","🥇 Menor Cota"],["normal","🎲 Normais"],["closed","🏁 Encerradas"]].map(([id,label]) =>
+            `<button class="filter-chip ${homeFilter===id?"sel":""}" data-filter="${id}">${label}</button>`).join("")}
+          <input class="input search-box" id="home-search" placeholder="🔎 Buscar campanha…" value="${esc(homeSearch)}">
+        </div>
+        <div id="campaigns"><p class="muted">Carregando campanhas…</p></div></section>
       <section id="ganhadores"><h2 class="sec-title">🎉 Ganhadores</h2><div id="winners"><p class="muted">Carregando…</p></div></section>
       <section id="como-funciona"><h2 class="sec-title">❓ Como funciona</h2>
         <div class="steps">
-          <div class="step"><div class="n">1</div><h4>Escolha a campanha</h4><p>Veja o prêmio, o valor da cota e a data do sorteio.</p></div>
+          <div class="step"><div class="n">1</div><h4>Escolha a campanha</h4><p>Veja o prêmio, o valor da cota e o horário. Na Menor Cota, ganha o menor número!</p></div>
           <div class="step"><div class="n">2</div><h4>Escolha as cotas</h4><p>Selecione a quantidade e os números da sorte são gerados aleatoriamente para você.</p></div>
           <div class="step"><div class="n">3</div><h4>Pague no Pix</h4><p>Escaneie o QR Code ou use o Pix copia e cola. Envie o comprovante no WhatsApp.</p></div>
           <div class="step"><div class="n">4</div><h4>Concorra!</h4><p>Após a confirmação, suas cotas ficam valendo. Consulte em “Minhas cotas”.</p></div>
         </div>
         <div class="mt">
+          <details><summary>🥇 Como funciona a Menor Cota?</summary><p>É um sorteio relâmpago com horário pra abrir e encerrar (ex.: 12h às 14h). Você compra cotas e recebe números aleatórios. Quando encerra, ganha o dono do <strong>menor número</strong> entre as cotas pagas — se a menor foi a 0017, o dono dela leva o prêmio. O ranking das menores cotas fica ao vivo na página da campanha.</p></details>
           <details><summary>Como sei que minhas cotas foram confirmadas?</summary><p>Depois de enviar o comprovante, o pagamento é conferido e suas cotas mudam para “Pago” na área <a href="#/minhas-cotas" style="color:var(--green);font-weight:700">Minhas cotas</a>. Guarde o código de acesso que aparece na compra.</p></details>
           <details><summary>Posso escolher meus números?</summary><p>Os números são gerados aleatoriamente pelo sistema no momento da compra, garantindo que ninguém repita o mesmo número.</p></details>
-          <details><summary>Como o ganhador é definido?</summary><p>Conforme o regulamento de cada campanha (geralmente pelo resultado da Loteria Federal). O ganhador é publicado aqui no site.</p></details>
+          <details><summary>Como o ganhador é definido?</summary><p>Conforme o regulamento de cada campanha: na Menor Cota, pelo menor número pago; nas normais, geralmente pelo resultado da Loteria Federal. O ganhador é publicado aqui no site.</p></details>
           <details><summary>Qual o prazo para pagar?</summary><p>Você tem ${CFG.reservationMinutes} minutos para concluir o Pix. Depois disso, os números são liberados para outros participantes.</p></details>
         </div>
       </section>`;
+
+    function renderCampaigns() {
+      const box = document.getElementById("campaigns");
+      if (!box) return;
+      let list = [...campaignsCache].sort((a,b) =>
+        (Store.campaignState(a)==="open"?0:1) - (Store.campaignState(b)==="open"?0:1));
+      if (homeFilter === "open") list = list.filter(c => Store.campaignState(c) === "open");
+      if (homeFilter === "menor_cota") list = list.filter(c => c.type === "menor_cota");
+      if (homeFilter === "normal") list = list.filter(c => c.type !== "menor_cota");
+      if (homeFilter === "closed") list = list.filter(c => ["closed","finished"].includes(Store.campaignState(c)));
+      if (homeSearch) {
+        const q = homeSearch.toLowerCase();
+        list = list.filter(c => (c.title + " " + c.prize).toLowerCase().includes(q));
+      }
+      box.innerHTML = list.length
+        ? `<div class="grid">${list.map(campaignCard).join("")}</div>`
+        : `<div class="empty">Nenhuma campanha encontrada aqui. 🍀</div>`;
+      bindCopyLinks();
+      startCardCountdowns();
+    }
+    document.querySelectorAll("[data-filter]").forEach(b => b.addEventListener("click", () => {
+      homeFilter = b.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(x => x.classList.toggle("sel", x === b));
+      renderCampaigns();
+    }));
+    const searchInput = document.getElementById("home-search");
+    searchInput.addEventListener("input", () => { homeSearch = searchInput.value; renderCampaigns(); });
+
     try {
       campaignsCache = await Store.getCampaigns();
-      const active = campaignsCache.filter((c) => Store.campaignState(c) === "open");
-      const others = campaignsCache.filter((c) => Store.campaignState(c) !== "open");
-      document.getElementById("campaigns").innerHTML =
-        (active.length || others.length)
-          ? `<div class="grid">${[...active, ...others].map(campaignCard).join("")}</div>`
-          : `<div class="empty">Nenhuma campanha no momento. Volte em breve! 🍀</div>`;
+      const open = campaignsCache.filter(c => Store.campaignState(c) === "open");
+      const stats = document.getElementById("hero-stats");
+      if (stats) stats.innerHTML = `
+        <div class="hero-stat"><b>${open.length}</b><span>campanhas ativas</span></div>
+        <div class="hero-stat"><b>${campaignsCache.reduce((s,c)=>s+(c.sold_paid||0),0).toLocaleString("pt-BR")}</b><span>cotas já pagas</span></div>
+        <div class="hero-stat"><b>${campaignsCache.reduce((s,c)=>s+(c.buyers_paid||0),0).toLocaleString("pt-BR")}</b><span>participantes</span></div>
+        <div class="hero-stat"><b>⚡ Pix</b><span>pagamento instantâneo</span></div>`;
+      const live = open.find(c => c.type === "menor_cota");
+      const liveBox = document.getElementById("live-now");
+      if (live && liveBox) {
+        liveBox.innerHTML = `<div class="live-banner fade-in">
+          <h3><span class="live-dot" style="display:inline-block"></span> AO VIVO AGORA — ${esc(live.title)}</h3>
+          <p class="muted mt">🏆 Prêmio <strong style="color:var(--gold)">${esc(live.prize)}</strong> • cota ${brl(live.price_cents)} •
+          encerra às <strong>${fmtTime(live.ends_at)}</strong> (<span data-countdown="${live.ends_at}">${countdownText(live.ends_at)}</span>)
+          ${live.lowest_paid_number != null ? `• 🥇 menor cota até agora: <span class="lucky">${Store.padNumber(live.lowest_paid_number, live.total_quotas)}</span>` : "• 🥇 ainda sem cotas pagas — a menor pode ser sua!"}</p>
+          <a class="btn btn-green mt" href="#/campanha/${live.id}">🎟️ Participar agora</a>
+        </div>`;
+      }
+      renderCampaigns();
     } catch (e) {
       document.getElementById("campaigns").innerHTML = `<div class="empty">Erro ao carregar as campanhas. Tente recarregar a página.</div>`;
     }
@@ -235,6 +308,10 @@
           </div>
           <div class="total-row"><span>Total a pagar</span><span class="total" id="total">${brl(qty * c.price_cents)}</span></div>
           <button class="btn btn-green btn-block" id="buy-btn" style="font-size:1.08rem;padding:16px">🎟️ Reservar minhas cotas</button>
+          <div class="share-row">
+            <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${shareLinks(c).whats}">💬 Compartilhar</a>
+            <button class="btn btn-ghost btn-sm" data-copy-link="${esc(shareLinks(c).url)}">🔗 Copiar link</button>
+          </div>
           <p class="muted center mt" style="font-size:.84rem">🔒 Pagamento via Pix • Reserva válida por ${CFG.reservationMinutes} minutos</p>`}
         </div>
       </div>`;
@@ -271,6 +348,7 @@
       }, 1000);
     }
 
+    bindCopyLinks();
     if (state !== "open") return;
     const qtyInput = document.getElementById("qty");
     const totalEl = document.getElementById("total");
@@ -441,10 +519,31 @@
     });
   }
 
+  function bindCopyLinks() {
+    document.querySelectorAll("[data-copy-link]").forEach(b => b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copyLink); toast("Link copiado! Compartilha com a galera 🔗"); }
+      catch (e) { toast("Não consegui copiar. Copia da barra de endereço.", true); }
+    }));
+  }
+  function startCardCountdowns() {
+    if (window._cardTimer) clearInterval(window._cardTimer);
+    const els = document.querySelectorAll("[data-countdown]");
+    if (!els.length) return;
+    window._cardTimer = setInterval(() => {
+      let alive = false;
+      document.querySelectorAll("[data-countdown]").forEach(el => {
+        alive = true;
+        el.textContent = countdownText(el.dataset.countdown);
+      });
+      if (!alive) clearInterval(window._cardTimer);
+    }, 1000);
+  }
+
   /* ---------- roteador ---------- */
   async function route() {
     closeModal();
     if (window._campaignTimer) clearInterval(window._campaignTimer);
+    if (window._cardTimer) clearInterval(window._cardTimer);
     window.scrollTo({ top: 0 });
     const hash = location.hash || "#/";
     const campaignMatch = hash.match(/^#\/campanha\/(.+)$/);
