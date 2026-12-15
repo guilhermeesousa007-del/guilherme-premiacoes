@@ -88,6 +88,17 @@
     const pct = Math.min(100, Math.round((sold / c.total_quotas) * 100));
     return { sold, pct };
   }
+  const medal = (place) => ["🥇","🥈","🥉"][place-1] || "🏅";
+  function podiumHtml(c) {
+    const prizes = Store.campaignPrizes(c);
+    if (prizes.length < 2) return "";
+    return `<div class="podium">${prizes.map((prize,i) => `
+      <div class="podium-row ${i===0?"first":""}">
+        <span class="podium-medal">${medal(i+1)}</span>
+        <div><div class="podium-place">${i+1}º lugar${c.type==="menor_cota" ? (i===0?" • menor cota":` • ${i+1}ª menor cota`) : ""}</div>
+        <div class="podium-prize">${esc(prize)}</div></div>
+      </div>`).join("")}</div>`;
+  }
   function shareLinks(c) {
     const url = location.origin + location.pathname + "#/campanha/" + c.id;
     const text = encodeURIComponent(`🍀 ${c.title} — prêmio ${c.prize}! Cota só ${brl(c.price_cents)}. Participa aqui: ${url}`);
@@ -105,7 +116,7 @@
           <span class="badge-price">${brl(c.price_cents)} / cota</span></div>
       </a>
       <div class="campaign-body">
-        <h3>${esc(c.title)}</h3>
+        <h3>${esc(c.title)}${Store.campaignPrizes(c).length > 1 ? ` <span class="hot-chip" style="background:rgba(245,197,24,.15);border-color:rgba(245,197,24,.5);color:var(--gold)">🏆 ${Store.campaignPrizes(c).length} prêmios</span>` : ""}</h3>
         ${c.type === "menor_cota"
           ? `<p class="draw">⏰ Das <strong>${fmtTime(c.starts_at)}</strong> às <strong>${fmtTime(c.ends_at)}</strong> (${fmtDayTime(c.ends_at)}) • ganha o <strong>menor número</strong> 🏆
              ${c.lowest_paid_number != null ? `<br>🥇 Menor cota até agora: <span class="lucky">${Store.padNumber(c.lowest_paid_number, c.total_quotas)}</span> ${c.lowest_holder ? "de " + firstName(c.lowest_holder) : ""}` : `<br>🥇 Nenhuma cota paga ainda — a menor pode ser sua!`}</p>`
@@ -129,10 +140,10 @@
     const initials = String(w.name || "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
     return `
     <article class="card winner-card">
-      <div class="avatar">${esc(initials)}</div>
+      <div class="avatar">${w.place ? medal(w.place) : esc(initials)}</div>
       <div>
-        <h4>${firstName(w.name)} 🏆</h4>
-        <p>${esc(w.campaign_title)}</p>
+        <h4>${w.place ? medal(w.place) + " " + w.place + "º lugar — " : ""}${firstName(w.name)} 🏆</h4>
+        <p>${esc(w.campaign_title)}${w.prize ? ` • <strong style="color:var(--gold)">${esc(w.prize)}</strong>` : ""}</p>
         <p>Número da sorte: <span class="lucky">${esc(w.lucky_number)}</span></p>
         <p>${fmtDate(w.draw_date)}${w.phone_masked ? " • " + esc(w.phone_masked) : ""}</p>
       </div>
@@ -281,11 +292,12 @@
         <div class="panel">
           <h2>${esc(c.title)}</h2>
           <div class="price-line"><span class="price">${brl(c.price_cents)}</span><span>por cota • mínimo ${c.min_quotas} cotas</span></div>
+          ${podiumHtml(c)}
           <div class="progress mt"><div style="width:${pct}%"></div></div>
           <div class="progress-meta"><span>${pct}% vendido</span><span>${remaining.toLocaleString("pt-BR")} restantes</span></div>
           ${isMenor ? `<div class="access-code" style="margin-top:14px">
               <div style="font-weight:800">🏆 SORTEIO DE MENOR COTA</div>
-              <div style="font-size:.92rem">Das <strong>${fmtTime(c.starts_at)}</strong> às <strong>${fmtTime(c.ends_at)}</strong> — ganha o <strong>menor número</strong> pago.
+              <div style="font-size:.92rem">Das <strong>${fmtTime(c.starts_at)}</strong> às <strong>${fmtTime(c.ends_at)}</strong> — ${Store.campaignPrizes(c).length > 1 ? `os <strong>${Store.campaignPrizes(c).length} menores números</strong> (de compradores diferentes) levam os prêmios do pódio` : "ganha o <strong>menor número</strong> pago"}.
               ${c.lowest_paid_number != null ? `<br>🥇 Menor até agora: <strong style="color:var(--gold)">${Store.padNumber(c.lowest_paid_number, c.total_quotas)}</strong>${c.lowest_holder ? " de " + firstName(c.lowest_holder) : ""} — compre e tente pegar um número menor!` : ""}</div>
               ${state === "open" ? `<div class="timer" id="campaign-countdown">${countdownText(c.ends_at)}</div><div style="font-size:.84rem;color:var(--muted)">para encerrar as vendas</div>` : ""}
               ${state === "scheduled" ? `<div class="timer" id="campaign-countdown">${countdownText(c.starts_at)}</div><div style="font-size:.84rem;color:var(--muted)">para abrir as vendas</div>` : ""}
