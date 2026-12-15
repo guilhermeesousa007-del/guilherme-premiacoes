@@ -298,6 +298,7 @@
           ${isMenor ? `<div class="access-code" style="margin-top:14px">
               <div style="font-weight:800">🏆 SORTEIO DE MENOR COTA</div>
               <div style="font-size:.92rem">Das <strong>${fmtTime(c.starts_at)}</strong> às <strong>${fmtTime(c.ends_at)}</strong> — ${Store.campaignPrizes(c).length > 1 ? `os <strong>${Store.campaignPrizes(c).length} menores números</strong> (de compradores diferentes) levam os prêmios do pódio` : "ganha o <strong>menor número</strong> pago"}.
+              ${(!c.low_release || c.low_release !== "off") ? `<br>🐢 Os números menores são <strong>liberados aos poucos</strong> até o encerramento — os bem baixinhos só saem perto do fim.` : ""}
               ${c.lowest_paid_number != null ? `<br>🥇 Menor até agora: <strong style="color:var(--gold)">${Store.padNumber(c.lowest_paid_number, c.total_quotas)}</strong>${c.lowest_holder ? " de " + firstName(c.lowest_holder) : ""} — compre e tente pegar um número menor!` : ""}</div>
               ${state === "open" ? `<div class="timer" id="campaign-countdown">${countdownText(c.ends_at)}</div><div style="font-size:.84rem;color:var(--muted)">para encerrar as vendas</div>` : ""}
               ${state === "scheduled" ? `<div class="timer" id="campaign-countdown">${countdownText(c.starts_at)}</div><div style="font-size:.84rem;color:var(--muted)">para abrir as vendas</div>` : ""}
